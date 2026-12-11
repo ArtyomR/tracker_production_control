@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}{% if doc %}Инвентаризация {{ doc.number }}{% else %}Новая инвентаризация{% endif %} — {{ org_name }}{% endblock %}
+{% block pagetitle %}{% if doc %}Инвентаризация {{ doc.number }}{% else %}Новая инвентаризация{% endif %}{% endblock %}
+
+{% macro nomen_select(line) %}
+<select name="nomenclature_id" class="form-select form-select-sm line-nomen" onchange="calcRow(this)">
+  <option value="">— выберите номенклатуру —</option>
+  {% for n in nomens %}
+  <option value="{{ n.id }}"{% if line and line.nomenclature_id == n.id %} selected{% endif %}>{{ n.name }} ({{ n.sku }}), {{ n.unit }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">
+    {% if doc %}Инвентаризация <span class="text-secondary">{{ doc.number }}</span>
+    <span class="badge ms-2 {{ badge[doc.status] }}">{{ doc.status_ru }}</span>
+    {% else %}Новая инвентаризация{% endif %}
+  </h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="/adjustments">← К списку</a>
+    {% if can_unpost %}
+    <form method="post" action="/adjustments/{{ doc.id }}/unpost-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить проведение?')">Отменить проведение</button>
+    </form>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="/adjustments/{{ doc.id }}/cancel-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить документ?')">Отменить</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if doc and doc.posted_at %}
+<div class="small text-muted mb-3">Проведён: {{ doc.posted_at|dtm }}</div>
+{% endif %}
+
+<form method="post" action="{% if doc %}/adjustments/{{ doc.id }}/save{% else %}/adjustments/new/save{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if doc %}<input type="hidden" name="version" value="{{ doc.version }}">{% endif %}
+  {% if version is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Дата</label>
+      <input type="date" name="doc_date" value="{{ doc.doc_date if doc else today }}"
+             class="form-control form-control-sm" {% if not editable %}disabled{% endif %}>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Склад</label>
+      <select name="warehouse_id" class="form-select form-select-sm" {% if not editable %}disabled{% endif %}>
+        <option value="">— выберите склад —</option>
+        {% for w in warehouses %}
+        <option value="{{ w.id }}"{% if doc and doc.warehouse_id == w.id %} selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+      {% if editable %}
+      <button class="btn btn-primary btn-sm">Сохранить черновик</button>
+      {% endif %}
+    </div>
+    <div class="col-12">
+      <label class="form-label small text-muted mb-0">Комментарий</label>
+      <input type="text" name="comment" value="{{ doc.comment if doc else '' }}"
+             class="form-control form-control-sm" maxlength="500" {% if not editable %}disabled{% endif %}>
+    </div>
+  </div>
+
+  <table class="table table-bordered align-middle" id="lines-table">
+    <thead class="table-light">
+    <tr>
+      <th style="width:28%">Номенклатура</th>
+      <th style="width:12%">Учет</th>
+      <th style="width:12%">Факт</th>
+      <th style="width:12%">Расхождение</th>
+      <th style="width:16%">Цена оприходования</th>
+      <th style="width:14%">Сумма</th>
+      {% if editable %}<th style="width:6%"></th>{% endif %}
+    </tr>
+    </thead>
+    <tbody id="lines-body">
+    {% for line in lines %}
+    <tr data-book="{{ line.book_qty }}">
+      <td>
+        {% if editable %}
+        {{ nomen_select(line) }}
+        {% else %}
+        {{ line.name }} <span class="text-muted small">{{ line.sku }}</span>
+        {% endif %}
+      </td>
+      <td class="line-book">{% if line.book_qty %}{{ line.book_qty|qty(line.unit) }}{% endif %}</td>
+      <td>
+        {% if editable %}
+        <input type="text" name="fact_qty" value="{{ line.fact_qty }}" class="form-control form-control-sm line-fact"
+               inputmode="decimal" placeholder="0" oninput="calcRow(this)">
+        {% else %}
+        {{ line.fact_qty|qty(line.unit) }}
+        {% endif %}
+      </td>
+      <td class="line-diff">{% if not editable and line.diff_qty %}{{ line.diff_qty|num }} {{ line.unit }}{% endif %}</td>
+      <td>
+        {% if editable %}
+        <input type="text" name="unit_cost" value="{{ line.unit_cost }}" class="form-control form-control-sm line-cost"
+               inputmode="decimal" placeholder="0,00" oninput="calcRow(this)">
+        {% else %}
+        {{ line.unit_cost|money4 }}
+        {% endif %}
+      </td>
+      <td class="line-amount">{% if not editable %}{{ line.amount|money }}{% endif %}</td>
+      {% if editable %}
+      <td class="text-center">
+        <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if editable %}
+  <button type="button" class="btn btn-outline-secondary btn-sm mb-2" onclick="addLine()">+ Добавить строку</button>
+  <div class="form-text text-muted mb-3">
+    Цена оприходования — для дооприходования при нулевом остатке. Списание идет по текущей средней себестоимости склада.
+    Отрицательный фактический остаток указать нельзя.
+  </div>
+  {% endif %}
+</form>
+
+{% if can_post %}
+<form method="post" action="/adjustments/{{ doc.id }}/post-page" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-success">Провести</button>
+</form>
+{% endif %}
+
+{% if editable %}
+<template id="line-template">
+  <tr data-book="0">
+    <td>{{ nomen_select(None) }}</td>
+    <td class="line-book"></td>
+    <td><input type="text" name="fact_qty" value="" class="form-control form-control-sm line-fact"
+               inputmode="decimal" placeholder="0" oninput="calcRow(this)"></td>
+    <td class="line-diff"></td>
+    <td><input type="text" name="unit_cost" value="" class="form-control form-control-sm line-cost"
+               inputmode="decimal" placeholder="0,00" oninput="calcRow(this)"></td>
+    <td class="line-amount"></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+    </td>
+  </tr>
+</template>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if editable %}
+<script>
+  function parseNum(v) {
+    if (v === null || v === undefined) return 0;
+    var n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
+  function calcRow(el) {
+    var tr = el.closest('tr');
+    if (!tr) return;
+    var book = parseNum(tr.getAttribute('data-book'));
+    var fact = parseNum(tr.querySelector('.line-fact') && tr.querySelector('.line-fact').value);
+    var cost = parseNum(tr.querySelector('.line-cost') && tr.querySelector('.line-cost').value);
+    var diff = fact - book;
+    var diffCell = tr.querySelector('.line-diff');
+    if (diffCell) diffCell.textContent = diff ? diff.toLocaleString('ru-RU') : '';
+    var amountCell = tr.querySelector('.line-amount');
+    if (amountCell) {
+      amountCell.textContent = diff
+        ? Math.abs(diff * cost).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₽'
+        : '';
+    }
+  }
+  function addLine() {
+    var tpl = document.getElementById('line-template');
+    var tbody = document.getElementById('lines-body');
+    if (!tpl || !tbody) return;
+    tbody.appendChild(tpl.content.firstElementChild.cloneNode(true));
+  }
+  function removeLine(btn) {
+    var tr = btn.closest('tr');
+    if (tr) tr.remove();
+  }
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Аудит — {{ org_name }}{% endblock %}
+{% block pagetitle %}Аудит{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Журнал действий</h1>
+  <span class="text-muted small">Записи не удаляются (append-only)</span>
+</div>
+
+<form method="get" action="/admin/audit" class="row g-2 align-items-end mb-3">
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Пользователь</label>
+    <select name="user_id" class="form-select">
+      <option value="">Все</option>
+      {% for u in users %}
+      <option value="{{ u.id }}"{% if user_id == u.id %} selected{% endif %}>{{ u.login }} — {{ u.full_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Действие</label>
+    <select name="action" class="form-select">
+      <option value="">Все</option>
+      {% for a in actions %}
+      <option value="{{ a }}"{% if action == a %} selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-primary">Применить</button>
+    <a class="btn btn-outline-secondary" href="/admin/audit">Сбросить</a>
+  </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Когда</th>
+    <th>Кто</th>
+    <th>Действие</th>
+    <th>Документ</th>
+    <th>Результат</th>
+    {% if see_details %}<th>Детали</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for i in items %}
+  <tr>
+    <td class="text-nowrap">{{ i.created_at|dtm }}</td>
+    <td>{% if i.user_login %}{{ i.user_login }} <span class="text-muted small">{{ i.user_name }}</span>{% else %}—{% endif %}</td>
+    <td>{{ i.action }}</td>
+    <td>{% if i.entity_id %}{{ i.entity_type }} #{{ i.entity_id }}{% elif i.entity_type %}{{ i.entity_type }}{% else %}—{% endif %}</td>
+    <td>
+      {% if i.failed %}
+      <span class="badge text-bg-danger">Ошибка</span>
+      {% else %}
+      <span class="badge text-bg-success">Успех</span>
+      {% endif %}
+    </td>
+    {% if see_details %}
+    <td class="small text-secondary-app">{% if i.details %}{{ i.details|tojson }}{% else %}—{% endif %}</td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ 6 if see_details else 5 }}" class="text-muted">Записей нет.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

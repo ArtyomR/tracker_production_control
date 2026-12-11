@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Пользователи — {{ org_name }}{% endblock %}
+{% block pagetitle %}Пользователи{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Пользователи</h1>
+  <span class="text-muted small">Пароли в демо не используются: вход — выбором роли.</span>
+</div>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Логин</th>
+    <th>ФИО</th>
+    <th>Роль</th>
+    <th>Активен</th>
+    <th></th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for u in users %}
+  <tr>
+    <form method="post" action="/admin/users/{{ u.id }}/update">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <td class="align-middle">{{ u.login }}</td>
+      <td><input type="text" name="full_name" value="{{ u.full_name }}" class="form-control form-control-sm"></td>
+      <td>
+        <select name="role" class="form-select form-select-sm">
+          {% for r in roles %}
+          <option value="{{ r.value }}"{% if u.role == r.value %} selected{% endif %}>{{ r.title }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      <td class="text-center align-middle">
+        <input type="checkbox" name="is_active" value="1" class="form-check-input"
+               {% if u.is_active %}checked{% endif %}>
+      </td>
+      <td class="text-end">
+        <button class="btn btn-sm btn-outline-primary">Сохранить</button>
+      </td>
+    </form>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="form-text text-muted">
+  Блокировка учетной записи отключает вход под ролью. Смена роли действует со следующего входа.
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{# Таблица потребности (FR-14, §11.3). Рендерится в карточке выпуска
+   изначально и по htmx (GET /partials/demand). Деньги — только если
+   поля пришли в данных, т.е. роль имеет право (BR-11). #}
+{% if data %}
+<div class="d-flex gap-3 align-items-center flex-wrap mb-2">
+  <div class="small">Можно выпустить из имеющегося сырья: <span class="fw-semibold">{{ data.max_producible|qty("шт") }}</span></div>
+  {% if data.can_produce is not none %}
+    {% if data.can_produce %}
+    <span class="badge text-bg-success">Дефицита нет</span>
+    {% else %}
+    <span class="badge text-bg-danger">Есть дефицит — проведение будет заблокировано</span>
+    {% endif %}
+  {% endif %}
+</div>
+
+<table class="table table-bordered table-sm align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Материал</th>
+    <th>Норма</th>
+    <th>Требуется</th>
+    <th>Остаток</th>
+    <th>Дефицит</th>
+    {% if data.lines and 'unit_cost' in data.lines[0] %}<th>Себестоимость</th>{% endif %}
+    {% if data.lines and 'amount' in data.lines[0] %}<th>Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in data.lines %}
+  <tr{% if line.shortage != "0" %} class="table-danger"{% endif %}>
+    <td>{{ line.name }} <span class="text-muted small">{{ line.sku }}</span></td>
+    <td>{{ line.norm_qty|qty(line.unit) }}</td>
+    <td>{{ line.required_qty|qty(line.unit) }}</td>
+    <td>{{ line.stock|qty(line.unit) }}</td>
+    <td class="text-danger">{{ line.shortage|qty(line.unit) }}</td>
+    {% if 'unit_cost' in line %}<td>{{ line.unit_cost|money4 }}</td>{% endif %}
+    {% if 'amount' in line %}<td>{{ line.amount|money }}</td>{% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="text-muted">Спецификация без состава.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if data.planned %}
+<div class="row justify-content-end">
+  <div class="col-md-5">
+    <table class="table table-sm mb-0">
+      <tr><th>Материальная себестоимость (план.)</th><td class="text-end">{{ data.planned.material_cost|money }}</td></tr>
+      <tr><th>Себестоимость единицы (план.)</th><td class="text-end">{{ data.planned.unit_cost|money4 }}</td></tr>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% else %}
+<div class="text-muted small">Выберите спецификацию и количество — потребность в материалах пересчитается автоматически.</div>
+{% endif %}

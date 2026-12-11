@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Остатки — {{ org_name }}{% endblock %}
+{% block pagetitle %}Остатки{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Остатки на складах</h1>
+</div>
+
+<form method="get" action="/stock" class="row g-2 align-items-end mb-3">
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Склад</label>
+    <select name="warehouse_id" class="form-select">
+      <option value="">Все склады</option>
+      {% for w in warehouses %}
+      <option value="{{ w.id }}"{% if warehouse_id == w.id %} selected{% endif %}>{{ w.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Поиск</label>
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Наименование или артикул">
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-primary">Применить</button>
+    <a class="btn btn-outline-secondary" href="/stock">Сбросить</a>
+  </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Склад</th>
+    <th>Наименование</th>
+    <th>Артикул</th>
+    <th>Ед.</th>
+    <th>Количество</th>
+    {% if see_cost %}<th>Средняя себестоимость</th>{% endif %}
+    {% if see_value %}<th>Стоимость</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+  <tr{% if r.is_below_min %} class="table-danger"{% endif %}>
+    <td>{{ r.warehouse }}</td>
+    <td>{{ r.name }}</td>
+    <td>{{ r.sku }}</td>
+    <td>{{ r.unit }}</td>
+    <td>
+      {{ r.qty|qty(r.unit) }}
+      {% if r.is_below_min %}<span class="badge text-bg-danger">ниже минимума</span>{% endif %}
+    </td>
+    {% if see_cost %}<td>{{ r.avg_cost|money4 }}</td>{% endif %}
+    {% if see_value %}<td>{{ r.value|money }}</td>{% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="text-muted">Нет данных по выбранным условиям.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

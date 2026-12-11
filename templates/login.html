@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Вход — {{ org_name }} (демо){% endblock %}
+{% block anon_content %}
+<div class="container py-5" style="max-width: 980px;">
+  <h1 class="h3 mb-1">Система учета для небольшого производства</h1>
+  <p class="text-muted mb-4">
+    Демонстрационный прототип. Вход выполняется выбором роли, без пароля
+    (для промышленного использования обязательны пароли и защита сессий).
+  </p>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    {% for r in roles %}
+    <div class="col">
+      <form method="post" action="/login" class="card h-100">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="role" value="{{ r.role }}">
+        <div class="card-body">
+          <h5 class="card-title mb-2">{{ r.title }}</h5>
+          {% for u in r.users %}
+          <div class="small text-muted">{{ u.full_name }} <span class="text-secondary">· {{ u.login }}</span></div>
+          {% endfor %}
+        </div>
+        <div class="card-footer bg-transparent">
+          <button class="btn btn-primary w-100">Войти как «{{ r.title }}»</button>
+        </div>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

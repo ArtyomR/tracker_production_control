@@ -1,0 +1,44 @@
+{# Карточка канбана (FR-34). t — dict из kanban.task_out; transitions — мапа
+   id→список целевых статусов (allowed_transitions по роли).
+   t.available: true/false — сырье еще не списано (Новое / Готово / В работе);
+   none — выпуск проведен или задание отменено, индикатор сырья не показывается. #}
+<div class="kanban-card{% if t.available is not none and not t.available %} is-blocked{% endif %}"
+     data-task-id="{{ t.id }}" data-status="{{ t.status }}">
+  <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+    <span class="fw-semibold small">{{ t.number }}</span>
+    {% if t.available is not none %}
+    <span class="kanban-dot {{ 'dot-green' if t.available else 'dot-red' }}"
+          title="{{ t.shortage_summary if t.shortage_summary else 'Сырье доступно' }}"
+          aria-hidden="true"></span>
+    {% endif %}
+  </div>
+  <div class="small">{{ t.product_name }}</div>
+  <div class="small text-muted">{{ t.qty }} {{ t.unit }}{% if t.due_date %} · до {{ t.due_date|ddate }}{% endif %}</div>
+  {% if t.assignee_name %}<div class="small text-muted">{{ t.assignee_name }}</div>{% endif %}
+
+  {% if t.available is not none and not t.available %}
+  <div class="mt-1"><span class="badge text-bg-danger badge-deficit">Дефицит сырья</span></div>
+  {% endif %}
+
+  {% if t.status == 'RELEASED' and not t.shipped_full %}
+  <div class="small mt-1 text-warning-emphasis">отгружено {{ t.shipped_qty }} из {{ t.qty }} {{ t.unit }}</div>
+  {% endif %}
+
+  {% if t.production_id %}
+  <a class="small d-block mt-1" href="/productions/{{ t.production_id }}">Выпуск №{{ t.production_id }}</a>
+  {% endif %}
+
+  {% if t.status == 'RELEASED' and can_ship %}
+  {# в форму подставляется остаток задания (при частичной отгрузке — еще не отгруженное) #}
+  <a class="small d-block mt-1" href="/shipments/new?task_id={{ t.id }}&product_id={{ t.product_id }}&qty={{ t.qty_to_ship }}">Отгрузить</a>
+  {% endif %}
+
+  {% if transitions.get(t.id) %}
+  <div class="kanban-actions d-flex flex-wrap gap-1 mt-2">
+    {% for to in transitions[t.id] %}
+    <button type="button" class="btn btn-outline-secondary btn-sm btn-transition"
+            data-to="{{ to }}" title="Перевод без перетаскивания">{{ transition_labels[to] }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>

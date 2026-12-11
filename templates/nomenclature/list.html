@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Номенклатура — {{ org_name }}{% endblock %}
+{% block pagetitle %}Номенклатура{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Номенклатура</h1>
+  {% if can_manage_materials or can_manage_products %}
+  <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#create-form">Добавить</button>
+  {% endif %}
+</div>
+
+{% if can_manage_materials or can_manage_products %}
+<div class="collapse{% if flash and flash.kind == 'danger' %} show{% endif %} mb-3" id="create-form">
+  <div class="card card-body border">
+    <form method="post" action="/nomenclature/create" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="col-md-4">
+        <label class="form-label small text-muted mb-0">Наименование</label>
+        <input type="text" name="name" class="form-control form-control-sm" required maxlength="200">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-0">Артикул</label>
+        <input type="text" name="sku" class="form-control form-control-sm" required maxlength="64">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-0">Ед. изм.</label>
+        <input type="text" name="unit" value="шт" class="form-control form-control-sm" maxlength="10">
+      </div>
+      <div class="col-md-2">
+        {% if can_manage_materials and can_manage_products %}
+        <label class="form-label small text-muted mb-0">Тип</label>
+        <select name="type" class="form-select form-select-sm">
+          <option value="MATERIAL">Материал</option>
+          <option value="PRODUCT">Готовая продукция</option>
+        </select>
+        {% elif can_manage_materials %}
+        <input type="hidden" name="type" value="MATERIAL">
+        <span class="badge text-bg-light">Материал</span>
+        {% else %}
+        <input type="hidden" name="type" value="PRODUCT">
+        <span class="badge text-bg-light">Готовая продукция</span>
+        {% endif %}
+      </div>
+      <div class="col-md-1">
+        <button class="btn btn-primary btn-sm w-100">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<form method="get" action="/nomenclature" class="row g-2 align-items-end mb-3">
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Поиск</label>
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Наименование или артикул">
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-primary">Найти</button>
+  </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Наименование</th>
+    <th>Артикул</th>
+    <th>Тип</th>
+    <th>Ед.</th>
+    <th>Активна</th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.name }}</td>
+    <td>{{ r.sku }}</td>
+    <td>{{ NOMENCLATURE_TYPE_RU.get(r.type, r.type) }}</td>
+    <td>{{ r.unit }}</td>
+    <td>{% if r.is_active %}<span class="badge text-bg-success">да</span>{% else %}<span class="badge text-bg-secondary">нет</span>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="text-muted">Ничего не найдено.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

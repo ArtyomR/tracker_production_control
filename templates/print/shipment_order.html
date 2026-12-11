@@ -1,0 +1,32 @@
+{% extends "print/base_print.html" %}
+{% block content %}
+<div class="doc-parties">
+  <div><strong>Отпустил:</strong> {{ org.name if org else '' }} ({{ doc.warehouse_name }})</div>
+  <div><strong>Получил:</strong> {{ doc.customer_name }}</div>
+</div>
+<table class="doc-table">
+  <thead>
+  <tr>
+    <th>№</th><th>Продукт</th><th>Артикул</th><th>Ед.</th><th class="num">Кол-во</th>
+    {% if doc.total_revenue is defined and doc.total_revenue is not none %}<th class="num">Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in doc.lines %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td>{{ line.name }}</td>
+    <td>{{ line.sku }}</td>
+    <td>{{ line.unit }}</td>
+    <td class="num">{{ line.qty }}</td>
+    {% if doc.total_revenue is defined and doc.total_revenue is not none %}<td class="num">{{ line.amount | money }}</td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if doc.total_revenue is defined and doc.total_revenue is not none %}
+<div class="doc-totals"><div class="grand">Отпущено на сумму: {{ doc.total_revenue | money }}</div></div>
+{% endif %}
+{% import "print/base_print.html" as bp with context %}
+{{ bp.signatures(org, 'Отпустил (кладовщик)', 'Получил (покупатель)') }}
+{% endblock %}

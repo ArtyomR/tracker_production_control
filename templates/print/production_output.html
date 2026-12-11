@@ -1,0 +1,32 @@
+{% extends "print/base_print.html" %}
+{% block content %}
+<div class="doc-parties">
+  <div><strong>Продукт:</strong> {{ doc.product_name }}</div>
+  <div><strong>Спецификация:</strong> {{ doc.specification_name }}</div>
+  <div><strong>Принято на склад:</strong> {{ doc.target_warehouse_name }}</div>
+</div>
+<table class="doc-table">
+  <thead>
+  <tr><th>Продукт</th><th class="num">Кол-во</th>
+    {% if doc.unit_cost is defined and doc.unit_cost is not none %}<th class="num">Себестоимость ед.</th><th class="num">Стоимость партии</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  <tr>
+    <td>{{ doc.product_name }}</td>
+    <td class="num">{{ doc.qty }}</td>
+    {% if doc.unit_cost is defined and doc.unit_cost is not none %}
+    <td class="num">{{ doc.unit_cost | money4 }}</td>
+    <td class="num">{{ doc.total_cost | money }}</td>
+    {% endif %}
+  </tr>
+  </tbody>
+</table>
+<div class="doc-totals">
+  {% if doc.unit_cost is defined and doc.unit_cost is not none %}
+  <div>Израсходовано материалов на сумму: {{ doc.material_cost | money }}</div>
+  {% endif %}
+</div>
+{% import "print/base_print.html" as bp with context %}
+{{ bp.signatures(org, 'Выпустил (мастер цеха)', 'Принял (кладовщик)') }}
+{% endblock %}

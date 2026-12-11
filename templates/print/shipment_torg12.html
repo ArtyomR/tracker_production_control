@@ -1,0 +1,35 @@
+{% extends "print/base_print.html" %}
+{% block content %}
+<div class="doc-parties">
+  <div><strong>Грузоотправитель:</strong> {{ org.name if org else '' }}</div>
+  <div><strong>Грузополучатель:</strong> {{ doc.customer_name }}</div>
+  <div><strong>Склад отгрузки:</strong> {{ doc.warehouse_name }}</div>
+</div>
+<table class="doc-table">
+  <thead>
+  <tr>
+    <th>№</th><th>Наименование</th><th>Артикул</th><th>Ед.</th>
+    <th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in doc.lines %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td>{{ line.name }}</td>
+    <td>{{ line.sku }}</td>
+    <td>{{ line.unit }}</td>
+    <td class="num">{{ line.qty }}</td>
+    <td class="num">{{ line.price | money }}</td>
+    <td class="num">{{ line.amount | money }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="doc-totals">
+  <div>Всего наименований: {{ doc.lines | length }}</div>
+  <div class="grand">Всего: {{ doc.total_revenue | money }}</div>
+</div>
+{% import "print/base_print.html" as bp with context %}
+{{ bp.signatures(org, 'Руководитель', 'Главный бухгалтер') }}
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Спецификации — {{ org_name }}{% endblock %}
+{% block pagetitle %}Спецификации{% endblock %}
+{% block content %}
+{% set SPEC_BADGE = {'ACTIVE': 'text-bg-success', 'ARCHIVED': 'text-bg-secondary'} %}
+{% set SPEC_STATUS_RU = {'ACTIVE': 'Активна', 'ARCHIVED': 'Архив'} %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Спецификации (рецепты)</h1>
+</div>
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+  {% for spec in items %}
+  <div class="col">
+    <div class="card h-100{% if spec.status == 'ARCHIVED' %} opacity-75{% endif %}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <h2 class="h6 mb-0">{{ spec.product_name }}</h2>
+          <span class="badge {{ SPEC_BADGE[spec.status] }}">{{ SPEC_STATUS_RU[spec.status] }}</span>
+        </div>
+        <div class="small text-muted mt-1">{{ spec.name }} · v{{ spec.version }}</div>
+        {% if 'planned_unit_cost' in spec %}
+        <div class="small mt-2">Плановая себестоимость: <span class="fw-semibold">{{ spec.planned_unit_cost|money }}</span></div>
+        {% endif %}
+        <div class="mt-2">
+          {% if spec.status == 'ACTIVE' and spec.id in max_prod %}
+            {% set mp = max_prod[spec.id] %}
+            {% if mp > 0 %}
+            <span class="badge text-bg-success" title="Сырья на складе материалов хватает">Можно выпустить: {{ mp|qty(spec.unit) }}</span>
+            {% else %}
+            <span class="badge text-bg-danger" title="Материалов не хватает ни на одно изделие">Можно выпустить: 0 {{ spec.unit }}</span>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-footer bg-white">
+        <a class="btn btn-outline-primary btn-sm" href="/specifications/{{ spec.id }}">Карточка</a>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col"><div class="text-muted">Спецификаций нет.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

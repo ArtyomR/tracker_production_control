@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Выпуски продукции — {{ org_name }}{% endblock %}
+{% block pagetitle %}Выпуски продукции{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Выпуски продукции</h1>
+  {% if can_manage %}
+  <a class="btn btn-primary" href="/productions/new">Создать выпуск</a>
+  {% endif %}
+</div>
+
+{% set BADGE = {'DRAFT': 'text-bg-secondary', 'POSTED': 'text-bg-success', 'CANCELLED': 'text-bg-danger'} %}
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Номер</th>
+    <th>Дата</th>
+    <th>Продукт</th>
+    <th>Количество</th>
+    <th>Статус</th>
+    {% if see_total %}<th>Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for i in items %}
+  <tr>
+    <td><a href="/productions/{{ i.id }}">{{ i.number }}</a></td>
+    <td>{{ i.doc_date|ddate }}</td>
+    <td>{{ i.product_name or '—' }}</td>
+    <td>{{ i.qty }}</td>
+    <td><span class="badge {{ BADGE[i.status] }}">{{ i.status_ru }}</span></td>
+    {% if see_total %}
+    <td>{% if 'total_cost' in i %}{{ i.total_cost|money }}{% else %}—{% endif %}</td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="text-muted">Выпусков нет.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

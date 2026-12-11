@@ -1,0 +1,51 @@
+{% macro org_header(org) %}
+<div class="doc-org">
+  {% if org and org.logo_url %}<img src="{{ org.logo_url }}" alt="logo" class="doc-logo">{% endif %}
+  <div>
+    <div class="doc-org-name">{{ org.name if org else '' }}</div>
+    {% if org and org.inn %}
+    <div class="small">ИНН {{ org.inn }}{% if org.kpp %} / КПП {{ org.kpp }}{% endif %}</div>
+    {% endif %}
+    {% if org and org.address %}<div class="small">{{ org.address }}{% if org.phone %} · {{ org.phone }}{% endif %}</div>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro signatures(org, left_label, right_label) %}
+<div class="doc-signatures">
+  <div class="doc-sign">
+    <div>{{ left_label }}</div>
+    <div class="doc-line"></div>
+    <div class="small doc-name">{{ org.director_name if org else '' }}</div>
+  </div>
+  <div class="doc-sign">
+    <div>{{ right_label }}</div>
+    <div class="doc-line"></div>
+    <div class="small doc-name">{{ org.chief_accountant_name if org else '' }}</div>
+  </div>
+</div>
+{% endmacro %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{{ print_title }} №{{ doc.number }}</title>
+  <link rel="stylesheet" href="/static/css/print.css">
+</head>
+<body>
+<div class="no-print doc-toolbar">
+  <button onclick="window.print()">Печать</button>
+  <a href="{{ back_url }}">← Назад к документу</a>
+</div>
+
+{{ org_header(org) }}
+<h1 class="doc-title">{{ print_title }}</h1>
+<div class="doc-meta">
+  <span>№ <strong>{{ doc.number }}</strong></span>
+  <span>от <strong>{{ doc.doc_date | ddate }}</strong></span>
+  <span class="badge">{{ 'ЧЕРНОВИК (превью)' if is_draft else 'Проведен' }}</span>
+</div>
+{% block content %}{% endblock %}
+<div class="doc-footer">Демонстрационная форма — не является юридически значимым документом.</div>
+</body>
+</html>

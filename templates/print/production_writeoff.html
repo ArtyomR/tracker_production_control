@@ -1,0 +1,37 @@
+{% extends "print/base_print.html" %}
+{% block content %}
+<div class="doc-parties">
+  <div><strong>Основание:</strong> Выпуск продукции № {{ doc.number }} от {{ doc.doc_date | ddate }}</div>
+  <div><strong>Списание со склада:</strong> {{ doc.source_warehouse_name }}</div>
+</div>
+<table class="doc-table">
+  <thead>
+  <tr>
+    <th>№</th><th>Материал</th><th>Артикул</th><th>Ед.</th>
+    <th class="num">Норма на 1 шт</th><th class="num">Списано</th>
+    {% if doc.unit_cost is defined and doc.unit_cost is not none %}<th class="num">Цена (средняя)</th><th class="num">Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in doc.lines %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td>{{ line.name }}</td>
+    <td>{{ line.sku }}</td>
+    <td>{{ line.unit }}</td>
+    <td class="num">{{ line.norm_qty }}</td>
+    <td class="num">{{ line.required_qty }}</td>
+    {% if doc.unit_cost is defined and doc.unit_cost is not none %}
+    <td class="num">{{ line.unit_cost | money4 }}</td>
+    <td class="num">{{ line.amount | money }}</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if doc.unit_cost is defined and doc.unit_cost is not none %}
+<div class="doc-totals"><div class="grand">Материальные затраты: {{ doc.material_cost | money }}</div></div>
+{% endif %}
+{% import "print/base_print.html" as bp with context %}
+{{ bp.signatures(org, 'Выпустил (производство)', 'Принял (кладовщик)') }}
+{% endblock %}

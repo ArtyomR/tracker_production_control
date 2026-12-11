@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Канбан заданий — {{ org_name }}{% endblock %}
+{% block pagetitle %}Канбан производственных заданий{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="/static/css/kanban.css">
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">Канбан заданий</h1>
+  <div class="d-flex gap-3 align-items-center flex-wrap">
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" id="show-cancelled"
+             {% if show_cancelled %}checked{% endif %}
+             onchange="window.location = this.checked ? '/kanban?cancelled=1' : '/kanban';">
+      <label class="form-check-label" for="show-cancelled">Показать отмененные</label>
+    </div>
+    {% if can_create %}
+    <button class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#new-task-form" aria-expanded="false">Новое задание</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_create %}
+<div class="collapse mb-3" id="new-task-form">
+  <div class="card card-body border">
+    <form method="post" action="/kanban/create-task" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-0">Продукт</label>
+        <select name="product_id" class="form-select form-select-sm" required>
+          <option value="">— выберите продукт —</option>
+          {% for p in products %}
+          <option value="{{ p.id }}">{{ p.name }} ({{ p.sku }}), {{ p.unit }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-0">Спецификация</label>
+        <select name="specification_id" class="form-select form-select-sm" required>
+          <option value="">— выберите спецификацию —</option>
+          {% for s in specifications %}
+          <option value="{{ s.id }}">{{ s.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-0">Количество</label>
+        <input type="text" name="qty" class="form-control form-control-sm" inputmode="decimal" placeholder="0" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-0">Срок</label>
+        <input type="date" name="due_date" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-0">Исполнитель</label>
+        <select name="assignee_id" class="form-select form-select-sm">
+          <option value="">— я сам —</option>
+          {% for u in assignees %}
+          <option value="{{ u.id }}">{{ u.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-12 text-end">
+        <button class="btn btn-primary btn-sm">Создать задание</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div id="kanban-board" class="kanban-board" data-can-drag="{% if can_drag %}1{% else %}0{% endif %}">
+  {% for col in board.columns %}
+  <div class="kanban-col" data-column-status="{{ col.status }}">
+    <div class="kanban-col-header">
+      <span>{{ col.title }}</span>
+      <span class="badge text-bg-secondary">{{ col.tasks|length }}</span>
+    </div>
+    <div class="kanban-col-body" data-status="{{ col.status }}">
+      {% for t in col.tasks %}
+      {% include "partials/kanban_card.html" %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if show_cancelled and board.cancelled %}
+<h2 class="h6 mt-4 text-muted">Отмененные</h2>
+<div class="kanban-board kanban-cancelled">
+  {% for t in board.cancelled %}
+  {% include "partials/kanban_card.html" %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not can_drag %}
+<div class="small text-muted mt-3">Режим просмотра: перетаскивание карточек недоступно (BR-12).</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ vendor('Sortable.min.js') }}" defer></script>
+<script src="/static/js/kanban.js" defer></script>
+{% endblock %}

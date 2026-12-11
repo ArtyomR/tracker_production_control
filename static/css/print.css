@@ -1,0 +1,40 @@
+@page { size: A4; margin: 15mm 12mm; }
+
+body { font: 12pt "Times New Roman", serif; color: #000; margin: 0; }
+
+.doc-toolbar { margin-bottom: 12pt; }
+.doc-toolbar button {
+  font: inherit; padding: 4pt 12pt; cursor: pointer;
+}
+
+.doc-org { display: flex; gap: 12pt; align-items: center; margin-bottom: 6pt; }
+.doc-logo { max-height: 40pt; }
+.doc-org-name { font-weight: 700; font-size: 13pt; }
+.small { font-size: 9pt; color: #333; }
+
+.doc-title { text-align: center; font-size: 14pt; margin: 8mm 0 4mm; }
+.doc-meta { display: flex; gap: 16pt; margin-bottom: 6mm; }
+.badge { border: 1pt solid #999; padding: 1pt 6pt; font-size: 9pt; }
+
+table.doc-table { width: 100%; border-collapse: collapse; }
+.doc-table th, .doc-table td { border: 0.5pt solid #000; padding: 3pt 5pt; font-size: 10pt; }
+.doc-table th { background: #eee; text-align: left; }
+.doc-table td.num, .doc-table th.num { text-align: right; white-space: nowrap; }
+
+.doc-totals { margin-top: 4mm; text-align: right; font-size: 11pt; }
+.doc-totals .grand { font-weight: 700; font-size: 12pt; }
+
+.doc-parties { margin: 6mm 0 2mm; display: flex; gap: 24pt; font-size: 11pt; }
+
+.doc-signatures { display: flex; gap: 32pt; margin-top: 14mm; }
+.doc-sign { flex: 1; font-size: 11pt; }
+.doc-line { border-bottom: 0.5pt solid #000; height: 22pt; }
+.doc-name { margin-top: 2pt; }
+
+.doc-footer { margin-top: 14mm; font-size: 8pt; color: #555; }
+
+@media print {
+  .no-print { display: none !important; }
+  thead { display: table-header-group; }
+  tr, .doc-sign { break-inside: avoid; }
+}

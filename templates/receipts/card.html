@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}{% if doc %}Поступление {{ doc.number }}{% else %}Новое поступление{% endif %} — {{ org_name }}{% endblock %}
+{% block pagetitle %}{% if doc %}Поступление {{ doc.number }}{% else %}Новое поступление{% endif %}{% endblock %}
+
+{% macro material_select(line) %}
+<select name="material_id" class="form-select form-select-sm line-material" onchange="calcRow(this)">
+  <option value="">— выберите материал —</option>
+  {% for m in materials %}
+  <option value="{{ m.id }}"{% if line and line.material_id == m.id %} selected{% endif %}>{{ m.name }} ({{ m.sku }}), {{ m.unit }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% block content %}
+{% set BADGE = {'DRAFT': 'text-bg-secondary', 'POSTED': 'text-bg-success', 'CANCELLED': 'text-bg-danger'} %}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">
+    {% if doc %}Поступление <span class="text-secondary">{{ doc.number }}</span>
+    <span class="badge ms-2 {{ BADGE[doc.status] }}">{{ DOC_STATUS_RU[doc.status] }}</span>
+    {% else %}Новое поступление{% endif %}
+  </h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="/receipts">← К списку</a>
+    {% if doc and can_print %}
+    <a class="btn btn-outline-secondary btn-sm" href="/print/receipt/{{ doc.id }}">Печать</a>
+    {% endif %}
+    {% if can_unpost %}
+    <form method="post" action="/receipts/{{ doc.id }}/unpost-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить проведение?')">Отменить проведение</button>
+    </form>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="/receipts/{{ doc.id }}/cancel-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить документ?')">Отменить</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if doc and doc.posted_at %}
+<div class="small text-muted mb-3">Проведён: {{ doc.posted_at|dtm }}</div>
+{% endif %}
+
+<form method="post" action="{% if doc %}/receipts/{{ doc.id }}/save{% else %}/receipts/new/save{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if version is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Дата</label>
+      <input type="date" name="doc_date" value="{{ doc.doc_date.isoformat() if doc else today }}"
+             class="form-control form-control-sm" {% if not editable %}disabled{% endif %}>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Поставщик</label>
+      <select name="supplier_id" class="form-select form-select-sm" {% if not editable %}disabled{% endif %}>
+        <option value="">— выберите поставщика —</option>
+        {% for s in suppliers %}
+        <option value="{{ s.id }}"{% if doc and doc.supplier_id == s.id %} selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Склад приемки</label>
+      <select name="warehouse_id" class="form-select form-select-sm" {% if not editable %}disabled{% endif %}>
+        <option value="">— выберите склад —</option>
+        {% for w in warehouses %}
+        <option value="{{ w.id }}"{% if doc and doc.warehouse_id == w.id %} selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      {% if editable %}
+      <button class="btn btn-primary btn-sm w-100">Сохранить черновик</button>
+      {% endif %}
+    </div>
+    <div class="col-12">
+      <label class="form-label small text-muted mb-0">Комментарий</label>
+      <input type="text" name="comment" value="{{ doc.comment if doc and doc.comment else '' }}"
+             class="form-control form-control-sm" maxlength="500" {% if not editable %}disabled{% endif %}>
+    </div>
+  </div>
+
+  <table class="table table-bordered align-middle" id="lines-table">
+    <thead class="table-light">
+    <tr>
+      <th style="width:45%">Материал</th>
+      <th style="width:15%">Количество</th>
+      {% if editable or see_price %}<th style="width:15%">Цена</th>{% endif %}
+      {% if see_amount %}<th style="width:15%">Сумма</th>{% endif %}
+      {% if editable %}<th style="width:5%"></th>{% endif %}
+    </tr>
+    </thead>
+    <tbody id="lines-body">
+    {% for line in lines %}
+    <tr>
+      <td>
+        {% if editable %}
+        {{ material_select(line) }}
+        {% else %}
+        {{ line.name }} <span class="text-muted small">{{ line.sku }}</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if editable %}
+        <input type="text" name="qty" value="{{ line.qty }}" class="form-control form-control-sm line-qty"
+               inputmode="decimal" placeholder="0" oninput="calcRow(this)">
+        {% else %}
+        {{ line.qty|qty(line.unit) }}
+        {% endif %}
+      </td>
+      {% if editable or see_price %}
+      <td>
+        {% if editable %}
+        <input type="text" name="price" value="{{ line.price }}" class="form-control form-control-sm line-price"
+               inputmode="decimal" placeholder="0,00" oninput="calcRow(this)">
+        {% else %}
+        {{ line.price|money }}
+        {% endif %}
+      </td>
+      {% endif %}
+      {% if see_amount %}
+      <td class="line-amount">{% if 'amount' in line and line.amount %}{{ line.amount|money }}{% endif %}</td>
+      {% endif %}
+      {% if editable %}
+      <td class="text-center">
+        <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if editable %}
+  <button type="button" class="btn btn-outline-secondary btn-sm mb-3" onclick="addLine()">+ Добавить строку</button>
+  {% endif %}
+
+  {% if see_total %}
+  <div class="row justify-content-end mb-4">
+    <div class="col-md-4">
+      <table class="table table-sm">
+        <tr><th>Итого</th>
+        <td class="text-end fw-semibold">{% if doc %}{{ doc.total_amount|money }}{% endif %}</td></tr>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</form>
+
+{% if can_post %}
+<form method="post" action="/receipts/{{ doc.id }}/post-page" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-success">Провести</button>
+</form>
+{% endif %}
+
+{% if editable %}
+<template id="line-template">
+  <tr>
+    <td>{{ material_select(None) }}</td>
+    <td><input type="text" name="qty" value="" class="form-control form-control-sm line-qty"
+               inputmode="decimal" placeholder="0" oninput="calcRow(this)"></td>
+    {% if see_price %}
+    <td><input type="text" name="price" value="" class="form-control form-control-sm line-price"
+               inputmode="decimal" placeholder="0,00" oninput="calcRow(this)"></td>
+    {% endif %}
+    {% if see_amount %}<td class="line-amount"></td>{% endif %}
+    <td class="text-center">
+      <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+    </td>
+  </tr>
+</template>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if editable %}
+<script>
+  function parseNum(v) {
+    if (v === null || v === undefined) return 0;
+    var n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
+  function fmtAmount(n) {
+    return n.toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₽';
+  }
+  function calcRow(el) {
+    var tr = el.closest('tr');
+    if (!tr) return;
+    var qty = parseNum(tr.querySelector('.line-qty') && tr.querySelector('.line-qty').value);
+    var price = parseNum(tr.querySelector('.line-price') && tr.querySelector('.line-price').value);
+    var cell = tr.querySelector('.line-amount');
+    if (cell) cell.textContent = fmtAmount(qty * price);
+  }
+  function addLine() {
+    var tpl = document.getElementById('line-template');
+    var tbody = document.getElementById('lines-body');
+    if (!tpl || !tbody) return;
+    tbody.appendChild(tpl.content.firstElementChild.cloneNode(true));
+  }
+  function removeLine(btn) {
+    var tr = btn.closest('tr');
+    if (tr) tr.remove();
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('#lines-body tr').forEach(function (tr) {
+      var q = tr.querySelector('.line-qty');
+      if (q) calcRow(q);
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

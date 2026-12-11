@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — {{ org_name }}{% endblock %}
+{% block pagetitle %}Дашборд{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Дашборд · {{ role_title }}</h1>
+</div>
+
+{% if role == 'PURCHASER' %}
+{# FR-28: материалы ниже минимального порога, последние закупки, топ поставщиков #}
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Материалы ниже минимального остатка</div>
+  <div class="card-body">
+    {% if below_min %}
+    <table class="table table-sm table-bordered align-middle mb-0">
+      <thead class="table-light">
+      <tr>
+        <th>Номенклатура</th>
+        <th>Склад</th>
+        <th>Остаток</th>
+        <th>Минимум</th>
+        <th>Дефицит</th>
+        <th></th>
+      </tr>
+      </thead>
+      <tbody>
+      {% for r in below_min %}
+      <tr class="table-danger">
+        <td>{{ r.name }} <span class="text-muted small">{{ r.sku }}</span></td>
+        <td>{{ r.warehouse }}</td>
+        <td>{{ r.qty|qty(r.unit) }}</td>
+        <td>{{ r.min_qty|qty(r.unit) }}</td>
+        <td class="text-danger fw-semibold">{{ r.shortage }} {{ r.unit }}</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-primary" href="/receipts/new?material_id={{ r.nomenclature_id }}">Создать поступление</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-muted mb-0">Все материалы в пределах нормы.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Последние закупки</div>
+      <div class="card-body">
+        {% if recent_purchases %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Номер</th><th>Дата</th><th>Поставщик</th><th class="text-end">Сумма</th></tr>
+          </thead>
+          <tbody>
+          {% for i in recent_purchases %}
+          <tr>
+            <td><a href="/receipts/{{ i.id }}">{{ i.number }}</a></td>
+            <td>{{ i.doc_date|ddate }}</td>
+            <td>{{ i.supplier_name or '—' }}</td>
+            <td class="text-end">{{ i.total_amount|money }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Проведенных поступлений пока нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Топ поставщиков</div>
+      <div class="card-body">
+        {% if top_suppliers %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Поставщик</th><th class="text-end">Сумма закупок</th></tr>
+          </thead>
+          <tbody>
+          {% for s in top_suppliers %}
+          <tr>
+            <td>{{ s.supplier_name or '—' }}</td>
+            <td class="text-end">{{ s.total|money }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Нет проведенных закупок.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif role == 'STOREKEEPER' %}
+{# FR-29: задачи на сегодня — приемка черновиков поступлений и подтверждение
+   отгрузок; поиск остатков. Без денежных полей (§4.3). #}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">К приемке <span class="badge text-bg-secondary">{{ receipts_to_accept|length }}</span></div>
+      <div class="card-body">
+        {% if receipts_to_accept %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Номер</th><th>Дата</th><th>Поставщик</th><th></th></tr>
+          </thead>
+          <tbody>
+          {% for r in receipts_to_accept %}
+          <tr>
+            <td>{{ r.number }}</td>
+            <td>{{ r.doc_date|ddate }}</td>
+            <td>{{ r.supplier_name or '—' }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/receipts/{{ r.id }}">Принять</a></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Черновиков поступлений нет — приемка не требуется.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">К подтверждению <span class="badge text-bg-secondary">{{ shipments_to_confirm|length }}</span></div>
+      <div class="card-body">
+        {% if shipments_to_confirm %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Номер</th><th>Дата</th><th>Покупатель</th><th></th></tr>
+          </thead>
+          <tbody>
+          {% for s in shipments_to_confirm %}
+          <tr>
+            <td>{{ s.number }}</td>
+            <td>{{ s.doc_date|ddate }}</td>
+            <td>{{ s.customer_name or '—' }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/shipments/{{ s.id }}">Подтвердить</a></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Черновиков отгрузок нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Поиск остатков</div>
+  <div class="card-body">
+    <form method="get" action="/stock" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label small text-muted mb-0">Номенклатура</label>
+        <input type="text" name="q" class="form-control" placeholder="Наименование или артикул">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-outline-primary">Найти</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% elif role == 'PRODUCTION' %}
+{# FR-30/BR-11: спецификации с индикатором доступности и максимальным выпуском;
+   канбан-счетчики. Никаких денежных полей. #}
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Спецификации и доступность сырья</div>
+  <div class="card-body">
+    {% if specifications %}
+    <table class="table table-sm table-bordered align-middle mb-0">
+      <thead class="table-light">
+      <tr>
+        <th>Продукт</th>
+        <th>Версия</th>
+        <th>Сырье</th>
+        <th>Можно выпустить</th>
+        <th></th>
+      </tr>
+      </thead>
+      <tbody>
+      {% for s in specifications %}
+      <tr{% if not s.available %} class="table-danger"{% endif %}>
+        <td>
+          {% if s.available %}<span class="badge text-bg-success">в наличии</span>{% else %}<span class="badge text-bg-danger">дефицит</span>{% endif %}
+          {{ s.product_name }}
+        </td>
+        <td>v{{ s.version }}</td>
+        <td>{% if s.available %}<span class="text-success">●</span>{% else %}<span class="text-danger">●</span>{% endif %}</td>
+        <td class="fw-semibold">{{ s.max_producible|num }} шт</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-primary" href="/productions/new?specification_id={{ s.specification_id }}">Запустить производство</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-muted mb-0">Активных спецификаций нет.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Канбан заданий</div>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-3">
+      {% for code in ['NEW', 'READY', 'IN_WORK', 'RELEASED', 'SHIPPED'] %}
+      <div class="border rounded p-2 text-center" style="min-width: 8rem;">
+        <div class="fs-4 fw-semibold">{{ kanban_counts[code] }}</div>
+        <div class="small text-muted">{{ TASK_STATUS_RU[code] }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn btn-outline-primary btn-sm mt-2" href="/kanban">Открыть канбан</a>
+  </div>
+</div>
+
+{% elif role == 'SALES' %}
+{# FR-31: остатки ГП (только количество), быстрая отгрузка, последние отгрузки
+   с выручкой; себестоимость и маржа не отдаются (§4.3, BR-09). #}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="fw-semibold">Остатки готовой продукции</div>
+  <a class="btn btn-primary" href="/shipments/new">Быстрая отгрузка</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Остатки ГП</div>
+      <div class="card-body">
+        {% if product_stock %}
+        <table class="table table-sm table-bordered align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Продукт</th><th>Артикул</th><th>Количество</th></tr>
+          </thead>
+          <tbody>
+          {% for p in product_stock %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td class="text-muted">{{ p.sku }}</td>
+            <td class="fw-semibold">{{ p.qty|qty(p.unit) }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Готовой продукции пока нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Последние отгрузки</div>
+      <div class="card-body">
+        {% if recent_shipments %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Номер</th><th>Дата</th><th>Покупатель</th><th class="text-end">Выручка</th></tr>
+          </thead>
+          <tbody>
+          {% for s in recent_shipments %}
+          <tr>
+            <td><a href="/shipments/{{ s.id }}">{{ s.number }}</a></td>
+            <td>{{ s.doc_date|ddate }}</td>
+            <td>{{ s.customer_name or '—' }}</td>
+            <td class="text-end">{% if 'total_revenue' in s %}{{ s.total_revenue|money }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Проведенных отгрузок пока нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif role == 'DIRECTOR' or role == 'ADMIN' %}
+{# FR-32/§8.5: KPI руководителя, топ-товары, топ-покупатели. ADMIN видит тот же
+   раздел (§4.1) плюс сброс демо (FR-45). Экспорт остатков — по capabilities. #}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <form method="get" action="/" class="d-flex align-items-end gap-2">
+    <div>
+      <label class="form-label small text-muted mb-0">Месяц</label>
+      <input type="month" name="month" value="{{ month }}" class="form-control">
+    </div>
+    <button class="btn btn-outline-primary">Показать</button>
+  </form>
+  <div class="d-flex gap-2">
+    {% if can_export_stock %}
+    <a class="btn btn-outline-secondary btn-sm" href="/api/v1/export/stock.csv">Экспорт остатков (CSV)</a>
+    {% endif %}
+    {% if can_reset_demo %}
+    <form method="post" action="/demo/reset-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Сбросить демо-данные к исходному состоянию?')">Сбросить демо</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% set kpis = [
+    ('Стоимость сырья', stock.materials, false),
+    ('Стоимость ГП', stock.finished, false),
+    ('Продажи за месяц', month_sales, false),
+    ('Себестоимость продаж', month_cost, false),
+    ('Маржа', month_margin, true),
+  ] %}
+  {% for title, value, strong in kpis %}
+  <div class="col-md-4 col-lg-2{% if strong %} col-lg{% endif %}">
+    <div class="card h-100{% if strong %} border-primary{% endif %}">
+      <div class="card-body py-2">
+        <div class="small text-muted">{{ title }}</div>
+        <div class="fs-5 fw-semibold{% if strong %} text-primary{% endif %}">{{ value|money }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="col-md-4 col-lg">
+    <div class="card h-100 border-primary">
+      <div class="card-body py-2">
+        <div class="small text-muted">Маржинальность</div>
+        <div class="fs-5 fw-semibold text-primary">{{ margin_pct|replace('.', ',') }} %</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Топ товары <span class="small text-muted">за {{ month }}</span></div>
+      <div class="card-body">
+        {% if top_products %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Продукт</th><th class="text-end">Количество</th><th class="text-end">Выручка</th></tr>
+          </thead>
+          <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td class="text-end">{{ p.qty|num }}</td>
+            <td class="text-end">{{ p.revenue|money }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Продаж за выбранный месяц нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Топ покупатели <span class="small text-muted">за {{ month }}</span></div>
+      <div class="card-body">
+        {% if top_customers %}
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+          <tr><th>Покупатель</th><th class="text-end">Выручка</th></tr>
+          </thead>
+          <tbody>
+          {% for c in top_customers %}
+          <tr>
+            <td>{{ c.name }}</td>
+            <td class="text-end">{{ c.revenue|money }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-muted mb-0">Продаж за выбранный месяц нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="alert alert-info">
+  Рабочее место роли «{{ role_title }}».
+</div>
+{% endif %}
+{% endblock %}

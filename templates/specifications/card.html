@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.name }} v{{ spec.version }} — {{ org_name }}{% endblock %}
+{% block pagetitle %}Спецификация: {{ spec.name }} v{{ spec.version }}{% endblock %}
+
+{% macro material_select(item) %}
+<select name="material_id" class="form-select form-select-sm">
+  <option value="">— выберите материал —</option>
+  {% for m in materials %}
+  <option value="{{ m.id }}"{% if item and item.material_id == m.id %} selected{% endif %}>{{ m.name }} ({{ m.sku }}), {{ m.unit }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% block content %}
+{% set SPEC_BADGE = {'ACTIVE': 'text-bg-success', 'ARCHIVED': 'text-bg-secondary'} %}
+{% set SPEC_STATUS_RU = {'ACTIVE': 'Активна', 'ARCHIVED': 'Архив'} %}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">
+    {{ spec.product_name }}
+    <span class="text-secondary">{{ spec.name }}</span>
+    <span class="badge text-bg-info">v{{ spec.version }}</span>
+    <span class="badge ms-1 {{ SPEC_BADGE[spec.status] }}">{{ SPEC_STATUS_RU[spec.status] }}</span>
+  </h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="/specifications">← К списку</a>
+    {% if can_manage %}
+    <form method="post" action="/specifications/{{ spec.id }}/new-version" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-secondary btn-sm">Новая версия</button>
+    </form>
+    {% endif %}
+    {% if can_create_production and spec.status == 'ACTIVE' %}
+    <a class="btn btn-primary btn-sm" href="/productions/new?specification_id={{ spec.id }}">Создать выпуск</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mb-3 d-flex gap-3 flex-wrap">
+  {% if 'planned_unit_cost' in spec %}
+  <div class="small">Плановая себестоимость: <span class="fw-semibold">{{ spec.planned_unit_cost|money }}</span></div>
+  {% endif %}
+  {% if spec.status == 'ACTIVE' and max_prod is not none %}
+    {% if max_prod > 0 %}
+    <span class="badge text-bg-success">Можно выпустить сейчас: {{ max_prod|qty(spec.unit) }}</span>
+    {% else %}
+    <span class="badge text-bg-danger">Сырья недостаточно: можно выпустить 0 {{ spec.unit }}</span>
+    {% endif %}
+  {% endif %}
+  {% if spec.status == 'ARCHIVED' %}
+  <div class="small text-muted">Архивная версия хранит снимок для проведенных документов (FR-04).</div>
+  {% endif %}
+</div>
+
+{% if can_manage and spec.status == 'ACTIVE' %}
+<form method="post" action="/specifications/{{ spec.id }}/save">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="row g-3 align-items-end mb-3">
+    <div class="col-md-5">
+      <label class="form-label small text-muted mb-0">Название</label>
+      <input type="text" name="name" value="{{ spec.name }}" class="form-control form-control-sm" maxlength="200">
+    </div>
+    {% if in_use %}
+    <div class="col-md-7">
+      <div class="alert alert-warning py-1 px-2 mb-0 small">
+        Спецификация уже использована в проведенных документах или заданиях: при
+        изменении состава будет создана новая версия (FR-04).
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <table class="table table-bordered align-middle" id="items-table">
+    <thead class="table-light">
+    <tr>
+      <th style="width:60%">Материал</th>
+      <th style="width:25%">Норма на единицу</th>
+      <th style="width:5%"></th>
+    </tr>
+    </thead>
+    <tbody id="items-body">
+    {% for item in spec["items"] %}
+    <tr>
+      <td>{{ material_select(item) }}</td>
+      <td><input type="text" name="qty" value="{{ item.qty_per_unit }}" class="form-control form-control-sm" inputmode="decimal" placeholder="0"></td>
+      <td class="text-center">
+        <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <button type="button" class="btn btn-outline-secondary btn-sm mb-3" onclick="addLine()">+ Добавить строку</button>
+
+  <div>
+    <button class="btn btn-primary btn-sm">Сохранить состав</button>
+  </div>
+</form>
+
+<template id="item-template">
+  <tr>
+    <td>{{ material_select(None) }}</td>
+    <td><input type="text" name="qty" value="" class="form-control form-control-sm" inputmode="decimal" placeholder="0"></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-outline-danger btn-sm" title="Удалить строку" onclick="removeLine(this)">✕</button>
+    </td>
+  </tr>
+</template>
+{% else %}
+<div class="small text-muted mb-2">
+  {% if spec.status == 'ARCHIVED' %}Архивная версия — только просмотр; для изменений создайте новую версию (FR-04).
+  {% else %}Просмотр без права редактирования (BR-10/BR-12).{% endif %}
+</div>
+<table class="table table-bordered align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Материал</th>
+    <th>Норма на единицу</th>
+    <th style="width:10%">Ед.</th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for item in spec["items"] %}
+  <tr>
+    <td>{{ item.name }} <span class="text-muted small">{{ item.sku }}</span></td>
+    <td>{{ item.qty_per_unit|num }}</td>
+    <td>{{ item.unit }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="text-muted">Состав пуст.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if can_manage and spec.status == 'ACTIVE' %}
+<script>
+  function addLine() {
+    var tpl = document.getElementById('item-template');
+    var tbody = document.getElementById('items-body');
+    if (!tpl || !tbody) return;
+    tbody.appendChild(tpl.content.firstElementChild.cloneNode(true));
+  }
+  function removeLine(btn) {
+    var tr = btn.closest('tr');
+    if (tr) tr.remove();
+  }
+</script>
+{% endif %}
+{% endblock %}

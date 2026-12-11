@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Минимальные остатки — {{ org_name }}{% endblock %}
+{% block pagetitle %}Минимальные остатки{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Минимальные остатки (пары «номенклатура + склад»)</h1>
+</div>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Номенклатура</th>
+    <th>Склад</th>
+    <th style="width:280px">Мин. остаток</th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+  <tr id="rule-{{ r.id }}">
+    <td>{{ r.nomenclature_name }} <span class="text-muted small">{{ r.sku }}</span></td>
+    <td>{{ r.warehouse_name }}</td>
+    <td>
+      <form method="post" action="/stock-rules/update" class="d-flex gap-2 align-items-center">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="nomenclature_id" value="{{ r.nomenclature_id }}">
+        <input type="hidden" name="warehouse_id" value="{{ r.warehouse_id }}">
+        <input type="text" name="min_qty" value="{{ num(r.min_qty) }}" class="form-control form-control-sm" style="width:110px" inputmode="decimal">
+        <button class="btn btn-outline-primary btn-sm">Сохранить</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="text-muted">Правила не заданы.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="card card-body border mt-2">
+  <h2 class="h6 mb-2">Добавить / обновить правило</h2>
+  <form method="post" action="/stock-rules/update" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-5">
+      <label class="form-label small text-muted mb-0">Номенклатура</label>
+      <select name="nomenclature_id" class="form-select form-select-sm" required>
+        <option value="">— выберите —</option>
+        {% for o in options %}
+        <option value="{{ o.id }}">{{ o.name }} ({{ o.sku }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Склад</label>
+      <select name="warehouse_id" class="form-select form-select-sm" required>
+        <option value="">— выберите —</option>
+        {% for w in warehouses %}
+        <option value="{{ w.id }}">{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Мин. остаток</label>
+      <input type="text" name="min_qty" value="0" class="form-control form-control-sm" inputmode="decimal">
+    </div>
+    <div class="col-md-1">
+      <button class="btn btn-primary btn-sm w-100">ОК</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+body { background: #f5f6fa; }
+
+.app-layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: #212529;
+  padding: 1rem .75rem;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar .brand {
+  color: #fff;
+  font-weight: 600;
+  margin-bottom: .25rem;
+  display: block;
+  text-decoration: none;
+}
+.sidebar .nav-link { color: #ced4da; padding: .4rem .6rem; border-radius: .35rem; }
+.sidebar .nav-link.active,
+.sidebar .nav-link:hover { background: #495057; color: #fff; }
+.text-secondary-app { color: #8d949e; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid #dee2e6;
+  padding: .75rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.flash-wrap:empty { display: none; }
+
+.content { padding: 1rem 1.25rem 2rem; }
+
+/* Сканбанк-стили канбана подключаются на этапе канбана */
+
+@media (max-width: 1024px) {
+  .app-layout { flex-direction: column; }
+  .sidebar { width: 100%; }
+}

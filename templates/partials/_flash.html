@@ -1,0 +1,24 @@
+{% if flash %}
+<div class="alert alert-{{ flash.kind }} alert-dismissible fade show m-3" role="alert">
+  <div>{{ flash.message }}</div>
+  {% if flash.details %}
+  <table class="table table-sm table-bordered mt-2 mb-0 bg-white">
+    <thead>
+    <tr><th>Номенклатура</th><th>Склад</th><th>Остаток</th><th>Требуется</th><th>Ед.</th></tr>
+    </thead>
+    <tbody>
+    {% for d in flash.details %}
+      <tr>
+        <td>{{ d.nomenclature }}</td>
+        <td>{{ d.warehouse }}</td>
+        <td>{{ num(d.available) }}</td>
+        <td class="text-danger">{{ num(d.required) }}</td>
+        <td>{{ d.unit }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+</div>
+{% endif %}

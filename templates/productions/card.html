@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{% if doc %}Выпуск {{ doc.number }}{% else %}Новый выпуск{% endif %} — {{ org_name }}{% endblock %}
+{% block pagetitle %}{% if doc %}Выпуск {{ doc.number }}{% else %}Новый выпуск{% endif %}{% endblock %}
+
+{% block content %}
+{% set BADGE = {'DRAFT': 'text-bg-secondary', 'POSTED': 'text-bg-success', 'CANCELLED': 'text-bg-danger'} %}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">
+    {% if doc %}Выпуск <span class="text-secondary">{{ doc.number }}</span>
+    <span class="badge ms-2 {{ BADGE[doc.status] }}">{{ doc.status_ru }}</span>
+    {% else %}Новый выпуск{% endif %}
+  </h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm" href="/productions">← К списку</a>
+    {% if doc and can_print %}
+    <a class="btn btn-outline-secondary btn-sm" href="/print/production/{{ doc.id }}?form=writeoff">Акт списания</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/print/production/{{ doc.id }}?form=output">Акт выпуска</a>
+    {% endif %}
+    {% if can_unpost %}
+    <form method="post" action="/productions/{{ doc.id }}/unpost-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить проведение?')">Отменить проведение</button>
+    </form>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="/productions/{{ doc.id }}/cancel-page" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Отменить документ?')">Отменить</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if doc and doc.posted_at %}
+<div class="small text-muted mb-3">Проведён: {{ doc.posted_at|dtm }}</div>
+{% endif %}
+
+{% if editable %}
+<form method="post" action="{% if doc %}/productions/{{ doc.id }}/save{% else %}/productions/new/save{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if version is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Дата</label>
+      <input type="date" name="doc_date" value="{{ doc.doc_date if doc else today }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Спецификация</label>
+      <select name="specification_id" class="form-select form-select-sm"
+              hx-get="/partials/demand" hx-trigger="change" hx-include="closest form" hx-target="#demand">
+        <option value="">— выберите спецификацию —</option>
+        {% for s in specifications %}
+        <option value="{{ s.id }}"{% if doc and doc.specification_id == s.id %} selected{% endif %}
+                {% if not doc and prefill_specification_id == s.id %} selected{% endif %}>{{ s.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Количество</label>
+      <input type="text" name="qty" value="{% if doc %}{{ doc.qty }}{% elif prefill_qty %}{{ prefill_qty }}{% endif %}"
+             class="form-control form-control-sm" inputmode="decimal" placeholder="0"
+             hx-get="/partials/demand" hx-trigger="input changed delay:300ms, change" hx-include="closest form" hx-target="#demand">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Склад списания</label>
+      <select name="source_warehouse_id" class="form-select form-select-sm"
+              hx-get="/partials/demand" hx-trigger="change" hx-include="closest form" hx-target="#demand">
+        <option value="">— выберите склад —</option>
+        {% for w in source_warehouses %}
+        <option value="{{ w.id }}"{% if doc and doc.source_warehouse_id == w.id %} selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted mb-0">Склад приемки</label>
+      <select name="target_warehouse_id" class="form-select form-select-sm">
+        <option value="">— выберите склад —</option>
+        {% for w in finished_warehouses %}
+        <option value="{{ w.id }}"{% if doc and doc.target_warehouse_id == w.id %} selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-0">Комментарий</label>
+      <input type="text" name="comment" value="{{ doc.comment if doc and doc.comment else '' }}"
+             class="form-control form-control-sm" maxlength="500">
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-primary btn-sm w-100">Сохранить черновик</button>
+    </div>
+  </div>
+</form>
+
+<div id="demand">
+  {% if demand %}
+  {% with data = demand %}{% include "partials/demand_table.html" %}{% endwith %}
+  {% else %}
+  <div class="text-muted small">Выберите спецификацию и количество — потребность в материалах пересчитается автоматически.</div>
+  {% endif %}
+</div>
+
+{% if can_post %}
+<form method="post" action="/productions/{{ doc.id }}/post-page" class="mt-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-success">Провести</button>
+</form>
+{% endif %}
+{% else %}
+{# Проведён/отменён — read-only снимок (BR-05, FR-17) #}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="small text-muted">Дата</div>{{ doc.doc_date|ddate }}</div>
+  <div class="col-md-3"><div class="small text-muted">Спецификация</div>{{ doc.specification_name or '—' }}</div>
+  <div class="col-md-2"><div class="small text-muted">Продукт</div>{{ doc.product_name or '—' }}</div>
+  <div class="col-md-2"><div class="small text-muted">Количество</div>{{ doc.qty|qty('') }}</div>
+  <div class="col-md-2"><div class="small text-muted">Комментарий</div>{{ doc.comment or '—' }}</div>
+  <div class="col-md-6"><div class="small text-muted">Склад списания</div>{{ doc.source_warehouse_name or '—' }}</div>
+  <div class="col-md-6"><div class="small text-muted">Склад приемки</div>{{ doc.target_warehouse_name or '—' }}</div>
+</div>
+
+<table class="table table-bordered align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Материал</th>
+    <th>Норма</th>
+    <th>Требуется</th>
+    {% if lines and 'unit_cost' in lines[0] %}<th>Себестоимость</th>{% endif %}
+    {% if lines and 'amount' in lines[0] %}<th>Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in lines %}
+  <tr>
+    <td>{{ line.name }} <span class="text-muted small">{{ line.sku }}</span></td>
+    <td>{{ line.norm_qty|qty(line.unit) }}</td>
+    <td>{{ line.required_qty|qty(line.unit) }}</td>
+    {% if 'unit_cost' in line %}<td>{{ line.unit_cost|money4 }}</td>{% endif %}
+    {% if 'amount' in line %}<td>{{ line.amount|money }}</td>{% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="text-muted">Строк нет.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if doc and 'material_cost' in doc %}
+<div class="row justify-content-end mb-4">
+  <div class="col-md-5">
+    <table class="table table-sm">
+      <tr><th>Материальная себестоимость</th><td class="text-end">{{ doc.material_cost|money }}</td></tr>
+      <tr><th>Себестоимость единицы</th><td class="text-end">{{ doc.unit_cost|money4 }}</td></tr>
+      <tr><th>Итого</th><td class="text-end fw-semibold">{{ doc.total_cost|money }}</td></tr>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

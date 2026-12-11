@@ -1,0 +1,11 @@
+# Демоверсия «Система учета для небольшого производства» (spec.md §16.1)
+fastapi>=0.115
+uvicorn>=0.32
+sqlalchemy>=2.0.36
+jinja2>=3.1.4
+pydantic>=2.9
+tzdata>=2024.2
+itsdangerous>=2.2
+python-multipart>=0.0.12
+pytest>=8.3
+httpx>=0.27

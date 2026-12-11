@@ -1,0 +1,36 @@
+{% extends "print/base_print.html" %}
+{% block content %}
+<div class="doc-parties">
+  <div><strong>Поставщик:</strong> {{ doc.supplier_name }}</div>
+  <div><strong>Принял:</strong> {{ org.name if org else '' }} ({{ doc.warehouse_name }})</div>
+</div>
+<table class="doc-table">
+  <thead>
+  <tr>
+    <th>№</th><th>Материал</th><th>Артикул</th><th>Ед.</th>
+    <th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th>
+  </tr>
+  </thead>
+  <tbody>
+  {% for line in doc.lines %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td>{{ line.name }}</td>
+    <td>{{ line.sku }}</td>
+    <td>{{ line.unit }}</td>
+    <td class="num">{{ line.qty }}</td>
+    <td class="num">{% if line.price is defined and line.price is not none %}{{ line.price | money }}{% endif %}</td>
+    <td class="num">{% if line.amount is defined and line.amount is not none %}{{ line.amount | money }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="doc-totals">
+  <div>Позиций: {{ doc.lines | length }}</div>
+  {% if doc.total_amount is defined and doc.total_amount is not none %}
+  <div class="grand">Итого: {{ doc.total_amount | money }}</div>
+  {% endif %}
+</div>
+{% import "print/base_print.html" as bp with context %}
+{{ bp.signatures(org, 'Сдал (поставщик)', 'Принял (кладовщик)') }}
+{% endblock %}

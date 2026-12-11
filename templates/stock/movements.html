@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Движения — {{ org_name }}{% endblock %}
+{% block pagetitle %}История движений{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">История движений склада</h1>
+</div>
+
+<form method="get" action="/stock/movements" class="row g-2 align-items-end mb-3">
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Номенклатура</label>
+    <select name="nomenclature_id" class="form-select">
+      <option value="">Вся номенклатура</option>
+      {% for o in options %}
+      <option value="{{ o.id }}"{% if nomenclature_id == o.id %} selected{% endif %}>{{ o.name }} ({{ o.sku }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Тип движения</label>
+    <select name="movement_type" class="form-select">
+      <option value="">Все типы</option>
+      {% for value, label in movement_types.items() %}
+      <option value="{{ value }}"{% if movement_type == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label mb-0 small text-muted">Документ</label>
+    <select name="doc_type" class="form-select">
+      <option value="">Все документы</option>
+      {% for value, label in doc_types.items() %}
+      <option value="{{ value }}"{% if doc_type == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-primary">Применить</button>
+    <a class="btn btn-outline-secondary" href="/stock/movements">Сбросить</a>
+  </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-light">
+  <tr>
+    <th>Дата</th>
+    <th>Документ</th>
+    <th>Тип движения</th>
+    <th>Склад</th>
+    <th>Номенклатура</th>
+    <th>Количество (+/−)</th>
+    {% if see_cost %}<th>Себестоимость</th>{% endif %}
+    {% if see_total %}<th>Сумма</th>{% endif %}
+  </tr>
+  </thead>
+  <tbody>
+  {% for m in rows %}
+  {% set delta = m.qty_delta %}
+  <tr>
+    <td>{{ m.created_at|dtm }}</td>
+    <td>
+      {% if m.doc_type == 'RECEIPT' and m.doc_id %}
+      <a href="/receipts/{{ m.doc_id }}">{{ m.doc_number or 'Поступление' }}</a>
+      {% else %}
+      {{ m.doc_number or doc_types.get(m.doc_type, m.doc_type) }}
+      {% endif %}
+    </td>
+    <td>{{ MOVEMENT_TYPE_RU.get(m.movement_type, m.movement_type) }}{% if m.reversal_of_id %} <span class="badge text-bg-warning">сторно</span>{% endif %}</td>
+    <td>{{ m.warehouse }}</td>
+    <td>{{ m.nomenclature }} <span class="text-muted small">{{ m.sku }}</span></td>
+    {% if delta.startswith('-') %}
+    <td class="text-danger fw-semibold">{{ num(delta) }} {{ m.unit }}</td>
+    {% else %}
+    <td class="text-success fw-semibold">+{{ num(delta) }} {{ m.unit }}</td>
+    {% endif %}
+    {% if see_cost %}<td>{{ m.unit_cost|money4 }}</td>{% endif %}
+    {% if see_total %}<td>{{ m.total_cost|money }}</td>{% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="text-muted">Движений не найдено.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
